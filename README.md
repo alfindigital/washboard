@@ -2,48 +2,57 @@
 
 > Evidence before conviction.
 
-Board forensic multi-token: menandai **turnover yang tak sepadan dengan kerumunan yang dilaporkan** (`TURNOVER_ANOMALY`) dan **pump tanpa kerumunan** (`EMPTY_ROOM` / `FADING_CROWD`) — dua lensa terpisah atas input yang sama (`ut24h`, volume) — bukan satu skor, dan bukan bukti independen.
+Washboard is a screening board for DEX traders and researchers. It lists tokens whose trading looks out of proportion to the crowd reported behind it, using data from the CoinMarketCap DEX API. Built for the Build with CMC: API Hackathon 2026.
 
-Merger dari `ideas/LiquidityGap` (#15) + `ideas/FundingSpot` (#19). Kontrak engine: `../ideas/LiquidityGap-plan.md`, `../ideas/FundingSpot-plan.md`.
+Not financial advice. A flag means "observed anomaly in this window". It is not a prediction and not an accusation.
 
-## Demo
+There is no hosted demo yet. Run it locally (below); the board and three sample drill pages work without an API key.
 
-- `video/washboard-demo.mp4` — explainer 64 detik (Remotion, VO + caption burned-in).
-- `docs/shots/` — screenshot board + drill.
-- Drill permalinks replayable tanpa key (fixtures ter-commit):
-  `/drill/Base:0xba3785f43d0b28080879cdbd9cf8d1759b0979f0` (FROG — EMPTY_ROOM DANGER, Jev consensus)
-  `/drill/Ethereum:0x4a220e6096b25eadb88358cb44068a3248254675` (QNT — FADING, Jev lean)
-  `/drill/Base:0x822419392804df483fa504dcf79606857f2eded4` (67OHIO — INSUFFICIENT, provider tidak populate sts[])
+## What it does
+
+Two separate lenses over the same inputs (`ut24h` = CMC-reported unique traders, plus volume). They are not one score and not independent proof of each other.
+
+- `TURNOVER_ANOMALY`: turnover that is out of proportion to the reported crowd.
+- `EMPTY_ROOM` / `FADING_CROWD`: a pump with little or no crowd behind it.
+- `INSUFFICIENT`: shown when the provider does not populate the data needed, instead of forcing a "no move" answer.
 
 ## Modes
 
-- **Board (`/`)** — membaca `data/universe/` snapshot ter-commit. Nol CMC call saat render; `universeAt` + `sha256` tampil permanen.
-- **Drill (`/drill/[id]`, `POST /api/drill`)** — evidence card per token. **Live** jika `CMC_API_KEY` ada (search→token→pools, ≤3 kredit, Jev noul×2); **replay** dari bundle/fixture kalau tidak ada key. Badge `live|replay` selalu tampil. Dedup per identitas kanonik (TTL 30 menit).
-- **Harvest (operator)** — `node scripts/harvest-universe.mjs` + `node scripts/update-persistence.mjs` (key di `.env.local`).
+- **Board (`/`)**: reads the committed snapshot in `data/universe/`. Zero CMC calls when rendering; the snapshot date and `sha256` are always shown.
+- **Drill (`/drill/[id]`, `POST /api/drill`)**: an evidence card per token. **Live** if `CMC_API_KEY` is set (search, token, pools; up to 3 credits). **Replay** from committed fixtures otherwise. A `live` or `replay` badge is always shown.
+- **Harvest (operator only)**: `node scripts/harvest-universe.mjs` and `node scripts/update-persistence.mjs` (need a key in `.env.local`).
 
-## Commands
+Replayable drill pages (committed fixtures, no key needed):
+
+- `/drill/Base:0xba3785f43d0b28080879cdbd9cf8d1759b0979f0` (FROG, EMPTY_ROOM)
+- `/drill/Ethereum:0x4a220e6096b25eadb88358cb44068a3248254675` (QNT, FADING)
+- `/drill/Base:0x822419392804df483fa504dcf79606857f2eded4` (67OHIO, INSUFFICIENT: provider did not populate `sts[]`)
+
+## Run locally
+
+Requires Node and pnpm (the repo uses `pnpm-lock.yaml`).
 
 ```bash
-pnpm i            # install
-pnpm dev          # dev server
-pnpm test         # vitest (30 golden vectors + contract tests)
-pnpm typecheck    # tsc --noEmit
-pnpm build        # next build
-pnpm evidence:verify  # sha256 semua artifacts
-
-node scripts/harvest-universe.mjs        # universe baru (butuh CMC_API_KEY)
-node scripts/update-persistence.mjs      # roll daysFlagged + board view
-npx remotion render src/remotion/index.ts WashboardDemo video/washboard-demo.mp4
+pnpm i
+pnpm dev              # dev server on http://localhost:3000
+pnpm test             # vitest
+pnpm typecheck        # tsc --noEmit
+pnpm build            # next build
+pnpm evidence:verify  # sha256 of all committed evidence artifacts
 ```
 
-## Env (.env.example)
-
-`CMC_API_KEY` · `TYPESAFE_API_KEYS` (Jev, optional) · `WB_DAILY_CREDIT_BUDGET=40` · `WB_PER_IP_LIMIT=30` · `WB_GLOBAL_LIMIT=200`
+Copy `.env.example` to `.env.local` for live mode. Variables: `CMC_API_KEY`, `TYPESAFE_API_KEYS` (optional second opinion), `WB_DAILY_CREDIT_BUDGET`, `WB_PER_IP_LIMIT`, `WB_GLOBAL_LIMIT`.
 
 ## Honesty notes
 
-`ut24h` = **CMC-reported unique traders** — addresses ≠ entities, angka bisa di-farm. Flag = `observed anomaly on window`, **bukan prediksi, bukan tuduhan**. Universe = hasil N query `/v1/dex/search` (query-bounded), bukan seluruh pasar. Token yang provider-nya tidak populate `sts[]` dilaporkan `INSUFFICIENT`, bukan dipaksa `NO_MOVE`.
+- `ut24h` is CMC-reported unique traders. Addresses are not entities, and the number can be farmed.
+- The universe is the result of a set of `/v1/dex/search` queries (query-bounded), not the whole market.
+- Tokens whose provider does not populate `sts[]` are reported `INSUFFICIENT`.
 
-## Video pipeline
+## Demo video
 
-`src/remotion/WashboardDemo.tsx` — komposisi 1920×1080@30fps, angka riil dari snapshot/fixtures. Dua cut di `video/`: `washboard-demo.mp4` (VO edge-tts) dan `washboard-demo-el.mp4` (VO **ElevenLabs v4** dua suara — Brian & Sarah; komposisi `WashboardDemoEL`, aset `public/vo-el-s*.mp3`). Copy deck: `docs/copy/social.md`.
+`video/washboard-demo.mp4` is a 64 second explainer made with Remotion (`src/remotion/WashboardDemo.tsx`, 1920x1080, numbers taken from the committed snapshot). Screenshots are in `docs/shots/`.
+
+## Data and license
+
+Source code is MIT (see `LICENSE`). The committed CoinMarketCap captures are not MIT and are published for evaluation and reproducibility only; see `NOTICE.md`.
